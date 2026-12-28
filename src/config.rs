@@ -339,38 +339,93 @@ fn child<'a>(value: &'a mut Value, key: &str) -> Result<&'a mut Value> {
 }
 
 fn provider_body(config: &ModelConfig, endpoint: &str, omp: bool) -> Value {
-    let mut body = json!({
-        "baseUrl": endpoint,
-        "apiKey": config.api_key,
-        "api": "openai-completions",
-        "models": [{
-            "id": config.model_id, "name": config.model_id, "api": "openai-completions",
-            "reasoning": true, "input": ["text", "image"], "contextWindow": 200000,
-            "maxTokens": 32768,
-            "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
-            "compat": {
-                "supportsReasoningEffort": true,
-                "supportsDeveloperRole": false,
-                "supportsStore": false,
-                "maxTokensField": "max_tokens",
-                "thinkingFormat": "chat-template",
-                "thinkingTokenBudgetField": "thinking_token_budget",
-                "chatTemplateKwargs": {
-                    "enable_thinking": {"$var": "thinking.enabled"},
-                    "preserve_thinking": true,
-                    "reasoning_effort": {"$var": "thinking.effort"}
-                }
-            }
-        }]
-    });
     if omp {
-        // Oh My Pi has no configurable "chat-template" format; "qwen-chat-template"
-        // sends enable_thinking and preserve_thinking itself.
-        let compat = &mut body["models"][0]["compat"];
-        compat["thinkingFormat"] = json!("qwen-chat-template");
-        compat.as_object_mut().unwrap().remove("chatTemplateKwargs");
+        json!({
+            "baseUrl": endpoint,
+            "apiKey": config.api_key,
+            "api": "openai-completions",
+            "models": [{
+                "id": config.model_id,
+                "name": config.model_id,
+                "api": "openai-completions",
+                "reasoning": true,
+                "supportsTools": true,
+                "tokenizer": "llama4",
+                "input": ["text", "image"],
+                "contextWindow": 500000,
+                "maxTokens": 32768,
+                "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
+                "thinking": {
+                    "mode": "effort",
+                    "efforts": ["low", "medium", "high", "xhigh"],
+                    "defaultLevel": "medium"
+                },
+                "compat": {
+                    "supportsReasoningEffort": true,
+                    "supportsDeveloperRole": false,
+                    "supportsStore": false,
+                    "supportsStrictMode": false,
+                    "maxTokensField": "max_tokens",
+                    "thinkingFormat": "openai",
+                    "reasoningDisableMode": "none-effort",
+                    "reasoningContentField": "reasoning_content",
+                    "extraBody": {
+                        "temperature": 1.0,
+                        "top_p": 0.95,
+                        "top_k": 64
+                    }
+                }
+            }]
+        })
+    } else {
+        json!({
+            "baseUrl": endpoint,
+            "apiKey": config.api_key,
+            "api": "openai-completions",
+            "models": [{
+                "id": config.model_id,
+                "name": config.model_id,
+                "api": "openai-completions",
+                "reasoning": true,
+                "input": ["text", "image"],
+                "contextWindow": 500000,
+                "maxTokens": 32768,
+                "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
+                "thinkingLevelMap": {
+                    "off": "off",
+                    "minimal": null,
+                    "low": "low",
+                    "medium": "medium",
+                    "high": "high",
+                    "xhigh": "xhigh",
+                    "max": null
+                },
+                "samplingParams": {
+                    "temperature": 1.0,
+                    "top_p": 0.95,
+                    "top_k": 64
+                },
+                "inputLimits": {
+                    "images": {
+                        "resize": {
+                            "maxWidth": 2000,
+                            "maxHeight": 2000,
+                            "maxBytes": 4718592,
+                            "jpegQuality": 80
+                        }
+                    }
+                },
+                "compat": {
+                    "supportsReasoningEffort": true,
+                    "supportsDeveloperRole": false,
+                    "supportsStore": false,
+                    "supportsStrictMode": false,
+                    "maxTokensField": "max_tokens",
+                    "thinkingFormat": "openai"
+                }
+            }]
+        })
     }
-    body
 }
 
 fn selector(config: &ModelConfig) -> String {
@@ -525,9 +580,6 @@ fn retarget_settings(settings: &mut Value, config: &ModelConfig, removed: &HashS
     if !root.contains_key("defaultThinkingLevel") {
         root.insert("defaultThinkingLevel".into(), json!("medium"));
     }
-    if !object(child(settings, "thinkingBudgets")?)?.contains_key("medium") {
-        object(child(settings, "thinkingBudgets")?)?.insert("medium".into(), json!(8192));
-    }
     if !object(child(settings, "compaction")?)?.contains_key("reserveTokens") {
         object(child(settings, "compaction")?)?.insert("reserveTokens".into(), json!(40000));
     }
@@ -677,8 +729,15 @@ pub fn configure(config: &ModelConfig, pi_dir: &Path, omp_dir: &Path, shell_path
     object(&mut after)?.insert("defaultProvider".into(), json!(PROVIDER));
     object(&mut after)?.insert("defaultModel".into(), json!(config.model_id));
     object(&mut after)?.insert("defaultThinkingLevel".into(), json!("medium"));
-    object(child(&mut after, "thinkingBudgets")?)?.insert("medium".into(), json!(8192));
     object(child(&mut after, "compaction")?)?.insert("reserveTokens".into(), json!(40000));
+    if object(&mut after)?
+        .get("images")
+        .and_then(|v| v.get("blockImages"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        object(child(&mut after, "images")?)?.insert("blockImages".into(), json!(false));
+    }
     if let Some(shell) = shell_path {
         object(&mut after)?.insert("shellPath".into(), json!(shell.to_string_lossy()));
     }
@@ -765,47 +824,83 @@ mod tests {
         let omp_cfg = read_doc(&omp.join("config.yml"), DocFormat::Yaml).unwrap();
         assert_eq!(omp_cfg["shellPath"], "/opt/git/bash");
         let om = read_doc(&omp.join("models.yml"), DocFormat::Yaml).unwrap();
-        assert_eq!(om["providers"][PROVIDER]["models"][0]["compat"]["thinkingFormat"], "qwen-chat-template");
+        let omp_model = &om["providers"][PROVIDER]["models"][0];
+        assert_eq!(omp_model["contextWindow"], 500000);
+        assert_eq!(omp_model["maxTokens"], 32768);
+        assert_eq!(omp_model["tokenizer"], "llama4");
+        assert_eq!(omp_model["supportsTools"], true);
+        assert_eq!(omp_model["thinking"]["mode"], "effort");
+        assert_eq!(
+            omp_model["thinking"]["efforts"],
+            json!(["low", "medium", "high", "xhigh"])
+        );
+        assert_eq!(omp_model["thinking"]["defaultLevel"], "medium");
+        assert_eq!(omp_model["compat"]["thinkingFormat"], "openai");
+        assert_eq!(omp_model["compat"]["reasoningDisableMode"], "none-effort");
+        assert_eq!(omp_model["compat"]["reasoningContentField"], "reasoning_content");
+        assert_eq!(omp_model["compat"]["supportsStrictMode"], false);
+        assert_eq!(omp_model["compat"]["extraBody"]["temperature"], 1.0);
+        assert_eq!(omp_model["compat"]["extraBody"]["top_p"], 0.95);
+        assert_eq!(omp_model["compat"]["extraBody"]["top_k"], 64);
+        assert!(omp_model["compat"].get("thinkingTokenBudgetField").is_none());
         let pm = read(&pi.join("models.json")).unwrap();
-        assert_eq!(pm["providers"][PROVIDER]["models"][0]["compat"]["thinkingFormat"], "chat-template");
+        let pi_model = &pm["providers"][PROVIDER]["models"][0];
+        assert_eq!(pi_model["compat"]["thinkingFormat"], "openai");
         assert_eq!(
             read(&pi.join("settings.json")).unwrap()["defaultModel"],
             DEFAULT_MODEL
         );
-        let pm = read(&pi.join("models.json")).unwrap();
         assert_eq!(
             pm["providers"][PROVIDER]["baseUrl"],
             "https://example.invalid/v1"
         );
+        assert_eq!(pi_model["contextWindow"], 500000);
+        assert_eq!(pi_model["maxTokens"], 32768);
+        assert_eq!(pi_model["input"], json!(["text", "image"]));
         assert_eq!(
-            pm["providers"][PROVIDER]["models"][0]["contextWindow"],
-            200000
+            pi_model["thinkingLevelMap"],
+            json!({
+                "off": "off",
+                "minimal": null,
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": null
+            })
         );
         assert_eq!(
-            pm["providers"][PROVIDER]["models"][0]["input"],
-            json!(["text", "image"])
+            pi_model["samplingParams"],
+            json!({"temperature": 1.0, "top_p": 0.95, "top_k": 64})
+        );
+        assert_eq!(
+            pi_model["inputLimits"]["images"]["resize"],
+            json!({
+                "maxWidth": 2000,
+                "maxHeight": 2000,
+                "maxBytes": 4718592,
+                "jpegQuality": 80
+            })
         );
         assert_eq!(pm["providers"].as_object().unwrap().len(), 1);
-        let omp_models = read_doc(&omp.join("models.yml"), DocFormat::Yaml).unwrap();
-        assert_eq!(
-            omp_models["providers"][PROVIDER]["models"][0]["input"],
-            json!(["text", "image"])
-        );
+        assert_eq!(omp_model["input"], json!(["text", "image"]));
         let omp_config = read_doc(&omp.join("config.yml"), DocFormat::Yaml).unwrap();
         assert_eq!(
             omp_config["modelRoles"]["vision"],
             format!("{PROVIDER}/{DEFAULT_MODEL}")
         );
         assert_eq!(omp_config["defaultThinkingLevel"], "medium");
-        let pc = &pm["providers"][PROVIDER]["models"][0]["compat"];
-        assert_eq!(pc["thinkingTokenBudgetField"], "thinking_token_budget");
-        assert_eq!(
-            pc["chatTemplateKwargs"]["reasoning_effort"]["$var"],
-            "thinking.effort"
-        );
+        assert!(omp_config.get("thinkingBudgets").is_none());
+        let pc = &pi_model["compat"];
+        assert!(pc.get("thinkingTokenBudgetField").is_none());
+        assert_eq!(pc["supportsReasoningEffort"], true);
+        assert_eq!(pc["supportsDeveloperRole"], false);
+        assert_eq!(pc["supportsStore"], false);
+        assert_eq!(pc["supportsStrictMode"], false);
+        assert_eq!(pc["maxTokensField"], "max_tokens");
         let settings = read(&pi.join("settings.json")).unwrap();
         assert_eq!(settings["defaultThinkingLevel"], "medium");
-        assert_eq!(settings["thinkingBudgets"]["medium"], 8192);
+        assert!(settings.get("thinkingBudgets").is_none());
         assert_eq!(settings["compaction"]["reserveTokens"], 40000);
         configure(&config(), &pi, &omp, None).unwrap();
         assert!(!pi.join("models.json.bak").exists());
@@ -832,7 +927,7 @@ mod tests {
         let tmp = scratch();
         let pi = tmp.path().join("pi");
         directory(&pi).unwrap();
-        let original = br#"{"theme":"dark","custom":{"a":1}}"#;
+        let original = br#"{"theme":"dark","custom":{"a":1},"images":{"blockImages":true,"autoResize":true}}"#;
         fs::write(pi.join("settings.json"), original).unwrap();
         fs::write(pi.join("auth.json"), "opaque unchanged bytes").unwrap();
         fs::write(
@@ -843,7 +938,10 @@ mod tests {
         let omp = tmp.path().join("omp");
         configure(&config(), &pi, &omp, None).unwrap();
         assert_eq!(fs::read(pi.join("settings.json.bak")).unwrap(), original);
-        assert_eq!(read(&pi.join("settings.json")).unwrap()["custom"]["a"], 1);
+        let settings_after = read(&pi.join("settings.json")).unwrap();
+        assert_eq!(settings_after["custom"]["a"], 1);
+        assert_eq!(settings_after["images"]["blockImages"], false);
+        assert_eq!(settings_after["images"]["autoResize"], true);
         let models = read(&pi.join("models.json")).unwrap();
         assert!(models["providers"].get("other").is_none());
         assert_eq!(models["providers"][PROVIDER]["models"][0]["id"], DEFAULT_MODEL);

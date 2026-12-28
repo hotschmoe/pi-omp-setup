@@ -26,7 +26,11 @@ try:
   run([helper,'configure','--bundle',root/'bundle','--password-file',root/'password','--pi-dir',root/'pi','--omp-dir',root/'omp'])
   # Installer correctly requires HTTPS. Redirect only fixture configs to loopback.
   models=json.loads((root/'pi/models.json').read_text())
-  assert models['providers']['hotschmoe-local']['models'][0]['input']==['text','image']
+  model_entry=models['providers']['hotschmoe-local']['models'][0]
+  assert model_entry['contextWindow']==500000
+  assert model_entry['input']==['text','image']
+  assert model_entry['thinkingLevelMap']['xhigh']=='xhigh'
+  assert 'thinkingTokenBudgetField' not in model_entry['compat']
   for path in [root/'pi/models.json']:
    path.write_text(path.read_text().replace('https://example.invalid', f'http://127.0.0.1:{server.server_port}'))
   for client,var in [('pi','PI_BIN')]:
@@ -37,8 +41,10 @@ try:
    assert len(requests)>before,client+' sent no requests'
    p=requests[before]
    assert p.get('max_tokens',p.get('max_completion_tokens'))==32768,(client,'output',p.keys())
-   assert p.get('thinking_token_budget')==8192,(client,'budget',p.get('thinking_token_budget'))
-   assert p.get('chat_template_kwargs',{}).get('reasoning_effort')=='medium',(client,'effort',p.get('chat_template_kwargs'))
-   assert p['chat_template_kwargs'].get('preserve_thinking') is True
-   print(client+': actual request verified: output32768/thinking8192/medium/preserved history')
+   assert 'thinking_token_budget' not in p,(client,'unexpected budget',p.get('thinking_token_budget'))
+   assert p.get('reasoning_effort')=='medium',(client,'effort',p.get('reasoning_effort'))
+   assert p.get('temperature')==1.0,(client,'temperature',p.get('temperature'))
+   assert p.get('top_p')==0.95,(client,'top_p',p.get('top_p'))
+   assert p.get('top_k')==64,(client,'top_k',p.get('top_k'))
+   print(client+': actual request verified: 500k ctx, output32768, Glimmer reasoning_effort=medium, T=1.0/P=0.95/K=64, no thinking_token_budget')
 finally:server.shutdown();server.server_close()

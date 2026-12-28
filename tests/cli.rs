@@ -119,15 +119,35 @@ fn encrypted_cli_roundtrip_wrong_password_and_preservation() {
         "hotschmoe-dd"
     );
     assert_eq!(
+        pi["providers"]["hotschmoe-local"]["models"][0]["contextWindow"],
+        500000
+    );
+    assert_eq!(
         pi["providers"]["hotschmoe-local"]["models"][0]["input"],
         serde_json::json!(["text", "image"])
+    );
+    assert_eq!(
+        pi["providers"]["hotschmoe-local"]["models"][0]["thinkingLevelMap"]["xhigh"],
+        "xhigh"
+    );
+    assert_eq!(
+        pi["providers"]["hotschmoe-local"]["models"][0]["compat"]["thinkingFormat"],
+        "openai"
     );
     let omp_models: serde_yaml::Value =
         serde_yaml::from_slice(&fs::read(root.join("omp/models.yml")).unwrap()).unwrap();
     assert!(omp_models["providers"].get("hotschmoe").is_none());
     assert_eq!(
+        omp_models["providers"]["hotschmoe-local"]["models"][0]["contextWindow"],
+        500000
+    );
+    assert_eq!(
         omp_models["providers"]["hotschmoe-local"]["models"][0]["input"][1],
         "image"
+    );
+    assert_eq!(
+        omp_models["providers"]["hotschmoe-local"]["models"][0]["tokenizer"],
+        "llama4"
     );
     let omp_config: serde_yaml::Value =
         serde_yaml::from_slice(&fs::read(root.join("omp/config.yml")).unwrap()).unwrap();
