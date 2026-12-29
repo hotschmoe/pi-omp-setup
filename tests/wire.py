@@ -27,7 +27,7 @@ try:
   # Installer correctly requires HTTPS. Redirect only fixture configs to loopback.
   models=json.loads((root/'pi/models.json').read_text())
   model_entry=models['providers']['hotschmoe-local']['models'][0]
-  assert model_entry['contextWindow']==500000
+  assert model_entry['contextWindow']==409600
   assert model_entry['input']==['text','image']
   assert model_entry['thinkingLevelMap']['xhigh']=='xhigh'
   assert 'thinkingTokenBudgetField' not in model_entry['compat']
@@ -46,5 +46,5 @@ try:
    assert p.get('temperature')==1.0,(client,'temperature',p.get('temperature'))
    assert p.get('top_p')==0.95,(client,'top_p',p.get('top_p'))
    assert p.get('top_k')==64,(client,'top_k',p.get('top_k'))
-   print(client+': actual request verified: 500k ctx, output32768, Glimmer reasoning_effort=medium, T=1.0/P=0.95/K=64, no thinking_token_budget')
+   print(client+': actual request verified: 409600 ctx, output32768, Glimmer reasoning_effort=medium, T=1.0/P=0.95/K=64, no thinking_token_budget')
 finally:server.shutdown();server.server_close()

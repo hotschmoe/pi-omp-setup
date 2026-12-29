@@ -120,7 +120,7 @@ fn encrypted_cli_roundtrip_wrong_password_and_preservation() {
     );
     assert_eq!(
         pi["providers"]["hotschmoe-local"]["models"][0]["contextWindow"],
-        500000
+        409600
     );
     assert_eq!(
         pi["providers"]["hotschmoe-local"]["models"][0]["input"],
@@ -139,7 +139,7 @@ fn encrypted_cli_roundtrip_wrong_password_and_preservation() {
     assert!(omp_models["providers"].get("hotschmoe").is_none());
     assert_eq!(
         omp_models["providers"]["hotschmoe-local"]["models"][0]["contextWindow"],
-        500000
+        409600
     );
     assert_eq!(
         omp_models["providers"]["hotschmoe-local"]["models"][0]["input"][1],

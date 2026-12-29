@@ -352,7 +352,7 @@ fn provider_body(config: &ModelConfig, endpoint: &str, omp: bool) -> Value {
                 "supportsTools": true,
                 "tokenizer": "llama4",
                 "input": ["text", "image"],
-                "contextWindow": 500000,
+                "contextWindow": 409600,
                 "maxTokens": 32768,
                 "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
                 "thinking": {
@@ -388,7 +388,7 @@ fn provider_body(config: &ModelConfig, endpoint: &str, omp: bool) -> Value {
                 "api": "openai-completions",
                 "reasoning": true,
                 "input": ["text", "image"],
-                "contextWindow": 500000,
+                "contextWindow": 409600,
                 "maxTokens": 32768,
                 "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
                 "thinkingLevelMap": {
@@ -825,7 +825,7 @@ mod tests {
         assert_eq!(omp_cfg["shellPath"], "/opt/git/bash");
         let om = read_doc(&omp.join("models.yml"), DocFormat::Yaml).unwrap();
         let omp_model = &om["providers"][PROVIDER]["models"][0];
-        assert_eq!(omp_model["contextWindow"], 500000);
+        assert_eq!(omp_model["contextWindow"], 409600);
         assert_eq!(omp_model["maxTokens"], 32768);
         assert_eq!(omp_model["tokenizer"], "llama4");
         assert_eq!(omp_model["supportsTools"], true);
@@ -854,7 +854,7 @@ mod tests {
             pm["providers"][PROVIDER]["baseUrl"],
             "https://example.invalid/v1"
         );
-        assert_eq!(pi_model["contextWindow"], 500000);
+        assert_eq!(pi_model["contextWindow"], 409600);
         assert_eq!(pi_model["maxTokens"], 32768);
         assert_eq!(pi_model["input"], json!(["text", "image"]));
         assert_eq!(
@@ -1023,8 +1023,13 @@ mod tests {
         directory(&pi).unwrap();
         directory(&omp).unwrap();
         fs::write(
+            pi.join("models.json"),
+            r#"{"providers":{"hotschmoe-local":{"models":[{"id":"hotschmoe-dd","contextWindow":500000}]}}}"#,
+        )
+        .unwrap();
+        fs::write(
             omp.join("models.yml"),
-            "providers:\n  hotschmoe:\n    models:\n      - id: retired-model\n        input: [text]\n  hotschmoe-local:\n    models:\n      - id: hotschmoe-dd\n        input: [text]\n",
+            "providers:\n  hotschmoe:\n    models:\n      - id: retired-model\n        input: [text]\n  hotschmoe-local:\n    models:\n      - id: hotschmoe-dd\n        input: [text]\n        contextWindow: 500000\n",
         )
         .unwrap();
         fs::write(
@@ -1033,12 +1038,23 @@ mod tests {
         )
         .unwrap();
         configure(&config(), &pi, &omp, None).unwrap();
+        let pi_models = read(&pi.join("models.json")).unwrap();
+        assert_eq!(
+            pi_models["providers"][PROVIDER]["models"][0]["contextWindow"],
+            409600
+        );
+        assert!(pi.join("models.json.bak").exists());
         let models = read_doc(&omp.join("models.yml"), DocFormat::Yaml).unwrap();
         assert!(models["providers"].get("hotschmoe").is_none());
         assert_eq!(
             models["providers"][PROVIDER]["models"][0]["input"],
             json!(["text", "image"])
         );
+        assert_eq!(
+            models["providers"][PROVIDER]["models"][0]["contextWindow"],
+            409600
+        );
+        assert!(omp.join("models.yml.bak").exists());
         let settings = read_doc(&omp.join("config.yml"), DocFormat::Yaml).unwrap();
         assert_eq!(settings["display"], "kept");
         assert_eq!(settings["enabledModels"], json!(["hotschmoe-dd"]));
@@ -1053,6 +1069,8 @@ mod tests {
         );
         assert_eq!(settings["modelRoles"]["slow"], "anthropic/claude-sonnet");
         configure(&config(), &pi, &omp, None).unwrap();
+        assert!(!pi.join("models.json.bak.1").exists());
+        assert!(!omp.join("models.yml.bak.1").exists());
         assert!(!omp.join("config.yml.bak.1").exists());
     }
     #[test]

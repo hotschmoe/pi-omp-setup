@@ -1,6 +1,6 @@
 # Pi and Oh My Pi setup
 
-Install [Pi](https://github.com/earendil-works/pi) and [Oh My Pi](https://github.com/can1357/oh-my-pi) in their official, natively upgradeable layouts with the private `hotschmoe-dd` model (Muse Glimmer 1.5, 500k context, vision enabled) selected. No administrator account, sudo, compiler, or subscription login is needed.
+Install [Pi](https://github.com/earendil-works/pi) and [Oh My Pi](https://github.com/can1357/oh-my-pi) in their official, natively upgradeable layouts with the private `hotschmoe-dd` model (Muse Glimmer 1.5, 409,600 context, vision enabled) selected. No administrator account, sudo, compiler, or subscription login is needed.
 
 Both tools self-update natively after installation:
 - **Pi (`pi update`)**: installed using Pi's official `releases-v1` managed layout (`~/.pi/agent/install`) with pinned dependencies from `https://pi.dev/api/installer/releases`. If Node.js 22.19+ is not already present, the installer downloads a checksum-verified standalone Node.js 22 runtime (`~/.local/share/pi-node` on Unix, `%LOCALAPPDATA%\pi-node` on Windows) without modifying system packages.
@@ -14,13 +14,13 @@ You need the **six randomly chosen words** supplied privately by the maintainer.
 Linux or macOS, from an interactive terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.1/install.sh | bash
 ```
 
 Windows, from PowerShell 5.1 or newer:
 
 ```powershell
-& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.0/install.ps1).Content))
+& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.1/install.ps1).Content))
 ```
 
 Enter the private passphrase when asked. The installer then sends each program the prompt `Reply with the single word OK.` and waits for a non-empty answer. Open a new terminal and run `pi` or `omp`.
@@ -41,7 +41,7 @@ Linux helper builds target Ubuntu 22.04's glibc baseline or newer. The CI workfl
 
 | Component | Source / Version |
 | --- | --- |
-| Setup helper and encrypted bundle | `v0.4.0` |
+| Setup helper and encrypted bundle | `v0.4.1` |
 | Pi | official managed `releases-v1` install (`https://pi.dev/api/installer/releases`, updates with `pi update`) |
 | Oh My Pi | official signed binary (`https://omp.sh/install`, updates with `omp update`) |
 | Standalone Node.js (only when Node 22.19+ is absent) | latest `v22.x` from `nodejs.org`, SHA-256 verified |
@@ -54,7 +54,7 @@ The public release includes `config.enc.json`: authenticated ciphertext encrypte
 The Rust helper decrypts the bundle **locally** and writes the model into Pi (`~/.pi/agent/models.json` and `settings.json`) and Oh My Pi (`~/.omp/agent/models.yml`, or an existing `models.yaml` / `models.json`, and `config.yml`, or an existing `config.yaml` / `settings.json`).
 
 `hotschmoe-dd` is configured for **Muse Glimmer 1.5** (`xe-serve`):
-- **Context window:** **500,000 tokens**, **32,768 max output tokens**, and a **40,000-token compaction reserve**.
+- **Context window:** **409,600 tokens**, **32,768 max output tokens**, and a **40,000-token compaction reserve**.
 - **Vision / images enabled:** `input: ["text", "image"]` on both clients; Pi sets Glimmer's `inputLimits.images.resize` (`2000×2000`, 4.5 MiB, JPEG quality 80) and clears `images.blockImages` if previously set to `true`; Oh My Pi assigns both `modelRoles.default` and `modelRoles.vision` to `hotschmoe-local/hotschmoe-dd`.
 - **Glimmer reasoning effort:** standard OpenAI `reasoning_effort` (`thinkingFormat: "openai"`, no `thinking_token_budget`, which `muse_glimmer` rejects). Pi exposes `off`, `low`, `medium`, `high`, and `xhigh` via `thinkingLevelMap` (hiding unsupported `minimal`/`max`); Oh My Pi configures `thinking.mode: "effort"` with `efforts: [low, medium, high, xhigh]`, `reasoningDisableMode: "none-effort"`, `reasoningContentField: "reasoning_content"`, and `tokenizer: "llama4"`. Default thinking level is `medium`.
 - **Model-card sampling:** `temperature: 1.0`, `top_p: 0.95`, `top_k: 64` (via `samplingParams` in Pi and `compat.extraBody` in Oh My Pi).
@@ -68,12 +68,12 @@ The client files contain the decrypted credentials so Pi can connect normally. T
 Download the installer first when passing options:
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.0/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.1/install.sh
 bash install.sh --configure-only
 ```
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/hotschmoe/pi-omp-setup/v0.4.1/install.ps1 -OutFile install.ps1
 & .\install.ps1 -ConfigureOnly
 ```
 

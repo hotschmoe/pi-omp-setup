@@ -14,7 +14,7 @@ param(
     [switch]$LoadFunctionsOnly
 )
 $ErrorActionPreference = 'Stop'
-$SetupVersion = 'v0.4.0'
+$SetupVersion = 'v0.4.1'
 $PiPackage = '@earendil-works/pi-coding-agent'
 $PiInstallerApiBase = if ($env:PI_INSTALLER_API_BASE) { $env:PI_INSTALLER_API_BASE.TrimEnd('/') } else { 'https://pi.dev/api/installer/releases' }
 $OmpInstallUrl = if ($env:OMP_INSTALL_URL) { $env:OMP_INSTALL_URL } else { 'https://omp.sh/install.ps1' }

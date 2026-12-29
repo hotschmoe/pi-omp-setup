@@ -4,7 +4,7 @@
 # No administrator/sudo account is required.
 set -euo pipefail
 
-SETUP_VERSION=v0.4.0
+SETUP_VERSION=v0.4.1
 PI_PACKAGE='@earendil-works/pi-coding-agent'
 PI_INSTALLER_API_BASE="${PI_INSTALLER_API_BASE:-https://pi.dev/api/installer/releases}"
 PI_INSTALLER_API_BASE="${PI_INSTALLER_API_BASE%/}"
