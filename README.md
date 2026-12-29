@@ -100,7 +100,7 @@ bash tests/installers.sh
 
 Run `tests/installers.ps1` in PowerShell to check Windows platform planning, Node.js version checks, checksum rejection, mocked downloads, managed launcher generation, and legacy cleanup. Tests use dummy configuration and temporary directories; they do not require deployment credentials.
 
-The GitHub Actions workflow builds six helper artifacts using [native hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). It uploads build artifacts only. Release publication is a separate maintainer action.
+The GitHub Actions workflow builds six helper artifacts using [GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) (macOS ARM64 is cross-compiled on `macos-15-intel`). It uploads build artifacts only. Release publication is a separate maintainer action.
 
 For a release, collect the six `pi-omp-setup-{linux,windows,macos}-{x64,arm64}` executables, adding `.exe` on Windows. Include `config.enc.json`, and generate `SHA256SUMS` covering every release asset the installers download. Keep plaintext input and the private passphrase outside the checkout; use the helper's `seal --help` for local bundle creation. Never upload plaintext configuration or the passphrase as workflow artifacts or release files.
 
